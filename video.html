@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>PwC Express — Avatar parlant</title>
+  <style>
+    :root{
+      /* Palette Marrakech */
+      --saffron:#ffb347;    /* safran */
+      --terracotta:#c05a15; /* terre cuite */
+      --date:#8a3b12;       /* datte */
+      --night:#0b0a0f;      /* nuit */
+      --sand:#f7efe5;       /* sable clair (texte) */
+    }
+
+    html,body{ height:100%; width:100%; }
+    body{
+      margin:0; color:var(--sand); font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      min-height:100svh; min-height:100dvh; overflow:hidden;
+      background:
+        radial-gradient(1200px 800px at 85% -10%, rgba(255,179,71,.18), transparent 60%),
+        linear-gradient(180deg, #0e0b10 0%, #26120a 100%);
+      -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Motif zellige doux en arrière-plan */
+    body::before{ content:""; position:fixed; inset:-10% -10%; z-index:-3; pointer-events:none;
+      background:
+        repeating-conic-gradient(from 45deg, rgba(255,255,255,.08) 0 12deg, rgba(255,255,255,0) 12deg 24deg) 0 0/140px 140px,
+        radial-gradient(circle at 50% 50%, rgba(255,179,71,.16), transparent 60%);
+      mix-blend-mode: soft-light; animation: swirl 60s linear infinite; opacity:.9;
+    }
+    @keyframes swirl{ to{ transform: rotate(360deg) scale(1.04); } }
+
+    /* Silhouette Koutoubia + dunes */
+    .decor{ position:fixed; inset:0; z-index:-2; pointer-events:none; }
+    .koutoubia{ position:absolute; left:50%; transform:translateX(-50%); bottom:0; width:min(1100px, 90vw); height:auto; opacity:.9; }
+    .stars{ position:fixed; inset:0; z-index:-4; pointer-events:none; background:
+      radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,.95), transparent 2px),
+      radial-gradient(1px 1px at 70% 20%, rgba(255,255,255,.85), transparent 2px),
+      radial-gradient(1px 1px at 40% 80%, rgba(255,255,255,.95), transparent 2px),
+      radial-gradient(1px 1px at 85% 60%, rgba(255,255,255,.9), transparent 2px),
+      radial-gradient(1px 1px at 10% 70%, rgba(255,255,255,.8), transparent 2px),
+      radial-gradient(1px 1px at 55% 50%, rgba(255,255,255,.85), transparent 2px);
+      animation: twinkle 6s ease-in-out infinite alternate; }
+    @keyframes twinkle{ from{ opacity:.55; transform: translateY(-1%);} to{ opacity:1; transform: translateY(1%);} }
+
+    /* Bandeau titre minimal */
+    .header{ position:fixed; top:0; left:0; right:0; z-index:3; backdrop-filter: blur(3px);
+      background: linear-gradient(90deg, rgba(255,179,71,.18), rgba(192,90,21,.10));
+      border-bottom:1px solid rgba(255,255,255,.12); }
+    .header-inner{ max-width:1100px; margin:0 auto; padding:10px 14px; display:flex; align-items:center; gap:10px; }
+    .logo{ width:24px; height:24px; border-radius:6px; background: linear-gradient(180deg, #ffb347, #c05a15); box-shadow:0 2px 10px rgba(0,0,0,.4); }
+    h1{ margin:0; font-weight:900; letter-spacing:.04em; font-size: clamp(16px,3.8vw,22px); text-transform:uppercase; }
+
+    /* Plein écran avatar centré */
+    .stage{ position:fixed; inset:0; display:grid; place-items:center; padding: clamp(8px, 2.4vmin, 20px); }
+
+    .avatar-photo{ width:min(58vmin, 460px); height:auto; border-radius:18px; object-fit:cover; object-position:center; box-shadow:0 24px 60px rgba(0,0,0,.55); }
+    .talking .avatar-photo{ animation: heartbeat 1s ease-in-out infinite; }
+
+    /* Fallback SVG (si la photo n'est pas fournie) */
+    .avatar-svg{ width:min(60vmin, 480px); height:auto; filter: drop-shadow(0 24px 54px rgba(0,0,0,.6)); }
+    .mouth{ transform-origin: 50% 50%; transition: transform .08s ease; }
+    .talking .mouth{ animation: speak .14s ease-in-out infinite alternate; }
+
+    @keyframes speak{ from{ transform: scaleY(0.75);} to{ transform: scaleY(1.35);} }
+    @keyframes heartbeat{ 0%{ transform: scale(1); box-shadow:0 24px 60px rgba(0,0,0,.55);} 50%{ transform: scale(1.015); box-shadow:0 28px 70px rgba(0,0,0,.60);} 100%{ transform: scale(1); box-shadow:0 24px 60px rgba(0,0,0,.55);} }
+
+    /* Canvas Matrix */
+    #matrix{ position:fixed; inset:0; z-index:-5; display:block; width:100vw; height:100vh; }
+
+    /* Bouton fallback si autoplay bloqué */
+    .gate{ position:fixed; inset:0; display:none; place-items:center; z-index:5; backdrop-filter: blur(1px); }
+    .gate.active{ display:grid; }
+    .gate button{ background: linear-gradient(180deg, #ffb347, #c05a15); border:0; color:#151515; font-weight:800; padding:14px 18px; border-radius:12px; cursor:pointer; box-shadow:0 18px 48px rgba(0,0,0,.45); }
+    .status{ position:fixed; left:50%; transform:translateX(-50%); bottom:clamp(12px, 3.5vmin, 28px); z-index:4; font-weight:700; opacity:.95; }
+  </style>
+</head>
+<body>
+  <div class="stars" aria-hidden="true"></div>
+  <canvas id="matrix" aria-hidden="true"></canvas>
+  <div class="decor" aria-hidden="true">
+    <!-- Silhouette Koutoubia + dunes -->
+    <svg class="koutoubia" viewBox="0 0 1200 500" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Silhouette Koutoubia et dunes">
+      <defs>
+        <linearGradient id="dune" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ff8c1a" stop-opacity="0.75"/>
+          <stop offset="100%" stop-color="#6b2d12" stop-opacity="0.95"/>
+        </linearGradient>
+      </defs>
+      <path fill="url(#dune)" d="M0 380 C 80 360, 120 340, 180 360 L 220 370 L 245 230 L 265 370 L 330 365 C 360 320, 380 320, 420 365 L 480 360 L 505 240 L 525 360 L 600 370 L 650 310 L 700 370 L 780 360 L 820 235 L 845 370 L 900 365 C 930 340, 970 340, 1020 365 L 1100 360 L 1200 375 L 1200 500 L 0 500 Z"/>
+    </svg>
+  </div>
+
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo" aria-hidden="true"></div>
+      <h1>PwC Express — Avatar parlant</h1>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- Photo d'avatar (si disponible) -->
+    <img id="avatarPhoto" class="avatar-photo" alt="Avatar PwC Express" hidden />
+
+    <!-- Fallback : avatar SVG stylisé si la photo n'est pas fournie -->
+    <svg id="avatarSvg" class="avatar-svg" viewBox="0 0 400 400" aria-label="Avatar PwC Express (fallback)">
+      <defs>
+        <linearGradient id="gface" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2a1208" />
+          <stop offset="100%" stop-color="#0f0c13" />
+        </linearGradient>
+      </defs>
+      <circle cx="200" cy="200" r="180" fill="url(#gface)" stroke="#ffb347" stroke-opacity=".25"/>
+      <!-- capuche / veste stylisée -->
+      <path d="M200 40c-60 18-92 88-98 176 32-20 62-28 98-28s66 8 98 28c-6-88-38-158-98-176Z" fill="#1b0f0a" />
+      <!-- visage -->
+      <ellipse cx="200" cy="210" rx="70" ry="85" fill="#30201a"/>
+      <!-- yeux -->
+      <circle cx="176" cy="195" r="6" fill="#f6f7fb"/>
+      <circle cx="224" cy="195" r="6" fill="#f6f7fb"/>
+      <!-- bouche -->
+      <rect id="mouth" class="mouth" x="175" y="240" width="50" height="10" rx="5" fill="#ffb347"/>
+    </svg>
+  </main>
+
+  <!-- Fallback autoplay gate (n'apparaît que si nécessaire) -->
+  <div id="gate" class="gate" aria-live="polite">
+    <button id="activate">Activer la voix</button>
+  </div>
+  <div id="status" class="status" aria-live="polite"></div>
+
+  <script>
+  (()=>{
+    'use strict';
+    // ===== Matrix en couleurs Marrakech =====
+    const canvas = document.getElementById('matrix');
+    const ctx = canvas.getContext('2d');
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789مرحباسلام';
+    const palette = ['#ffb347','#f59e0b','#c05a15','#b45309','#8a3b12'];
+    let cols=0, drops=[], colW=16, speed=0.35;
+    function size(){
+      const dpr = Math.max(1, window.devicePixelRatio||1);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height= Math.floor(window.innerHeight * dpr);
+      canvas.style.width = '100vw'; canvas.style.height='100vh';
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      cols = Math.ceil(window.innerWidth / colW);
+      drops = new Array(cols).fill(0).map(()=> Math.floor(Math.random()* -40));
+    }
+    function draw(){
+      ctx.fillStyle='rgba(0,0,0,0.10)';
+      ctx.fillRect(0,0,window.innerWidth,window.innerHeight);
+      ctx.font='16px monospace';
+      for(let i=0;i<cols;i++){
+        const x=i*colW+4, y=drops[i]*16;
+        const ch=letters.charAt(Math.floor(Math.random()*letters.length));
+        ctx.fillStyle=palette[Math.floor(Math.random()*palette.length)];
+        ctx.fillText(ch,x,y);
+        if(y>window.innerHeight && Math.random()>0.975) drops[i]=0;
+        drops[i]+=speed;
+      }
+      requestAnimationFrame(draw);
+    }
+    size(); requestAnimationFrame(draw);
+    window.addEventListener('resize', size);
+
+    // ===== Avatar parlant (auto-start) =====
+    const synth = window.speechSynthesis;
+    const body = document.body;
+    const avatarPhoto = document.getElementById('avatarPhoto');
+    const avatarSvg   = document.getElementById('avatarSvg');
+    const statusEl = document.getElementById('status');
+    const gate = document.getElementById('gate');
+    const activateBtn = document.getElementById('activate');
+
+    // Photo: vous pouvez changer la source via ?avatar=URL ou en remplaçant "avatar.jpg" localement
+    const params = new URLSearchParams(location.search);
+    const PHOTO_SRC = params.get('avatar') || 'avatar.jpg';
+
+    // Charger la photo si disponible, sinon fallback SVG
+    (function loadPhoto(){
+      const img = new Image();
+      img.onload = ()=>{ avatarPhoto.src = PHOTO_SRC; avatarPhoto.hidden = false; avatarSvg.hidden = true; };
+      img.onerror = ()=>{ avatarPhoto.hidden = true; avatarSvg.hidden = false; };
+      img.src = PHOTO_SRC;
+    })();
+
+    const TEXT = `Félicitations. Si vous êtes ici, c’est que vous êtes promus et que vous faites partie des sélectionnés chanceux et chanceuses pour vivre un PwC Express pas comme les autres, au cœur de Marrakech. Aujourd’hui, vous allez compter sur votre regard, votre écoute, votre instinct, et votre cohésion… d’une façon à laquelle vous ne vous attendez pas.
+
+Le rendez-vous est au niveau de la Koutoubia. Tout sera expliqué sur place : le déroulé, les rôles, le périmètre, les consignes. Pas besoin d’en savoir plus pour l’instant — gardez l’esprit ouvert, certaines surprises ne se dévoilent qu’au dernier moment.
+
+Pendant l’expérience, restez fidèles à nos valeurs : Intégrité, Make a Difference, Care, Work Together, Reimagine the Possible. Votre manière d’être comptera autant que ce que vous ferez.
+
+Quelques repères simples pour bien vivre l’aventure : restez ensemble. Marchez, ne courez pas. Respectez les habitants, les commerçants et les lieux. Écoutez les Game Masters et suivez leurs indications. Si quelque chose vous semble risqué, on s’abstient et on prévient. Fair-play intégral, aucune triche. On préserve le patrimoine : on ne déplace rien, on ne force rien. Certaines zones seront hors-jeu — vous les découvrirez sur place. Si vous êtes perdus, un Game Master peut vous remettre sur la bonne voie. Et surtout : gardez le sourire.
+
+À l’arrivée, vous récupérerez votre kit, vous écouterez le brief, puis vous attendrez le signal de départ.
+Prêts à voir la médina autrement ? Bienvenue dans PwC Express – Édition Promus.`;
+
+    if(!('speechSynthesis' in window)){
+      statusEl.textContent = "⚠️ Synthèse vocale non supportée sur ce navigateur.";
+      gate.classList.add('active');
+      activateBtn.disabled = true;
+      return;
+    }
+
+    let talkingTimer=null, started=false;
+    function setTalking(on){
+      body.classList.toggle('talking', on);
+      if(on){ clearTimeout(talkingTimer); talkingTimer=setTimeout(()=>setTalking(false), 180000); }
+      else { clearTimeout(talkingTimer); }
+    }
+
+    function chooseVoice(utter){
+      const voices = synth.getVoices();
+      // Priorité : voix FR perçues comme plus naturelles (neural/natural/premium/google/voix masculines courantes)
+      const preferNames = /(neural|natural|premium|enhanced|google|siri|thomas|nicolas|antoine|paul|yann|louis|guillaume|alex|hugo)/i;
+      const frVoices = voices.filter(v => /fr|FR/.test(v.lang));
+      const ranked = [...frVoices].sort((a,b)=>{
+        const as = preferNames.test(a.name) ? 0 : 1;
+        const bs = preferNames.test(b.name) ? 0 : 1;
+        return as - bs || a.name.localeCompare(b.name);
+      });
+      utter.voice = ranked[0] || voices[0];
+      utter.lang  = (/fr|FR/.test(utter.voice?.lang||'')) ? 'fr-FR' : (utter.voice?.lang || 'fr-FR');
+    }
+
+    function speak(text){
+      if(!text.trim()) return;
+      if(synth.speaking) synth.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      chooseVoice(utter);
+      // Réglages plus naturels
+      utter.rate = 0.95; // un peu plus naturel
+      utter.pitch = 1.0;
+      utter.volume = 1.0;
+      utter.onstart = ()=>{ started=true; statusEl.textContent=''; setTalking(true); gate.classList.remove('active'); };
+      utter.onend   = ()=>{ setTalking(false); };
+      utter.onerror = ()=>{ setTalking(false); };
+      synth.speak(utter);
+    }
+
+    function tryAuto(){
+      started=false;
+      const ensureVoices = new Promise(res=>{
+        const voices = synth.getVoices();
+        if(voices && voices.length){ res(); }
+        else { window.speechSynthesis.onvoiceschanged = ()=>res(); }
+      });
+      ensureVoices.then(()=>{
+        speak(TEXT);
+        // si pas de démarrage dans 1s, afficher bouton d'activation
+        setTimeout(()=>{ if(!started) gate.classList.add('active'); }, 1000);
+      });
+    }
+
+    // auto-start sur pageshow (mieux que DOMContentLoaded pour iOS)
+    window.addEventListener('pageshow', tryAuto);
+    activateBtn.addEventListener('click', ()=>{ gate.classList.remove('active'); tryAuto(); });
+
+    // ===== Tests (console) =====
+    (function(){
+      const photoOrSvg = !!document.getElementById('avatarPhoto') || !!document.getElementById('avatarSvg');
+      console.assert(photoOrSvg, 'Avatar photo ou SVG présent');
+      console.assert(typeof window.speechSynthesis !== 'undefined', 'speechSynthesis dispo');
+    })();
+  })();
+  </script>
+</body>
+</html>
